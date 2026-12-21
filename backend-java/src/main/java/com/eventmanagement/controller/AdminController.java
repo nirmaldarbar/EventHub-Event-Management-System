@@ -1,0 +1,11 @@
+package com.eventmanagement.controller;
+import com.eventmanagement.realtime.RealtimeService;import com.eventmanagement.repository.*;import com.eventmanagement.entity.*;import org.springframework.web.bind.annotation.*;import java.util.*;
+@RestController @RequestMapping("/api/v1/admin") public class AdminController{
+ private final UserRepository u;private final EventRepository e;private final BookingRepository b;private final RealtimeService rt;
+ public AdminController(UserRepository u,EventRepository e,BookingRepository b,RealtimeService rt){this.u=u;this.e=e;this.b=b;this.rt=rt;}
+ @GetMapping("/stats") public Map<String,Object> stats(){double revenue=b.findAll().stream().filter(x->"paid".equals(x.getPaymentStatus())).mapToDouble(x->x.getTotalAmount()==null?0:x.getTotalAmount()).sum();return Map.of("success",true,"data",Map.of("stats",Map.of("totalUsers",u.count(),"totalEvents",e.count(),"totalBookings",b.count(),"totalRevenue",revenue),"recentEvents",e.findAll().stream().limit(5).toList(),"recentBookings",b.findAll().stream().limit(5).toList()));}
+ @PutMapping("/events/{id}/status") public Map<String,Object> status(@PathVariable String id,@RequestBody Map<String,String>d){Event x=e.findById(id).orElseThrow();x.setStatus(d.get("status"));Event saved=e.save(x);rt.eventChanged("updated",saved,saved.getId());rt.notifyUser(saved.getOrganizer(),"event","Event "+saved.getStatus(),"Your event \""+saved.getTitle()+"\" is now "+saved.getStatus()+".",saved.getId(),null);return Map.of("success",true,"data",saved);}
+ @PutMapping("/events/{id}/feature") public Map<String,Object> feature(@PathVariable String id,@RequestBody Map<String,Boolean>d){Event x=e.findById(id).orElseThrow();x.setFeatured(d.get("featured"));Event saved=e.save(x);rt.eventChanged("updated",saved,saved.getId());return Map.of("success",true,"data",saved);}
+ @PutMapping("/users/{id}/role") public Map<String,Object> role(@PathVariable String id,@RequestBody Map<String,String>d){User x=u.findById(id).orElseThrow();x.setRole(d.get("role"));u.save(x);return Map.of("success",true,"data",Map.of("id",x.getId(),"name",x.getName(),"email",x.getEmail(),"role",x.getRole()));}
+ @GetMapping("/analytics") public Map<String,Object> analytics(){return Map.of("success",true,"data",Map.of("revenueAnalytics",List.of(),"categoryDistribution",List.of(),"userGrowth",List.of()));}
+}
